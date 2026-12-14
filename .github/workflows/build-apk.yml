@@ -1,0 +1,85 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Copy the web files into the Android project
+        run: npx cap sync android
+
+      - name: Build debug APK (Google test ads)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      # Release signing: uses your own keystore when the four secrets exist
+      # (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD).
+      # Without them a throw-away keystore is made so the APK still installs on your phone.
+      # A throw-away key is NOT usable for the Play Store and changes on every run.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_SECRET: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD_SECRET: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD_SECRET" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$KEY_ALIAS_SECRET" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PASSWORD_SECRET" >> "$GITHUB_ENV"
+            echo "Using your keystore"
+          else
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/release.keystore" -alias pocketarcade \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass temp-pass-123 -keypass temp-pass-123 \
+              -dname "CN=Pocket Arcade, O=Pocket Arcade, C=PK"
+            echo "KEYSTORE_PASSWORD=temp-pass-123" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=pocketarcade" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=temp-pass-123" >> "$GITHUB_ENV"
+            echo "Using a throw-away keystore"
+          fi
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build release APK and AAB (live ads)
+        working-directory: android
+        run: ./gradlew assembleRelease bundleRelease
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-arcade-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-arcade-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload release bundle (Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-arcade-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
