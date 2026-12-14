@@ -1,0 +1,9 @@
+{
+  "appId": "com.pocketarcade.minigames",
+  "appName": "Pocket Arcade",
+  "webDir": "www",
+  "backgroundColor": "#3d5a73",
+  "android": {
+    "backgroundColor": "#3d5a73"
+  }
+}

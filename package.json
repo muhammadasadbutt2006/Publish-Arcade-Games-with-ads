@@ -1,0 +1,20 @@
+{
+  "name": "pocket-arcade",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pocket arcade: Tic-tac-toe, Block puzzle and Snake in a Nokia-style LCD look, packaged as an Android app with Capacitor.",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "6.2.0",
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/core": "^6.2.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.4"
+  }
+}
